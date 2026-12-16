@@ -1,0 +1,6 @@
+{
+  "name": "VibeDeck",
+  "description": "An elegant trending-media card pack opening and collection simulation. Collect rare, high-signal visual media artifacts in interactive packs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

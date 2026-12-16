@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VibeDeck — Card Booster Pulls & Collection Binder</title>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#050508" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;700&family=Orbitron:wght@800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              display: ['Space Grotesk', 'sans-serif'],
+              logo: ['Orbitron', 'sans-serif'],
+              mono: ['JetBrains Mono', 'monospace'],
+            },
+            colors: {
+              accent: '#00F9C4',
+            }
+          }
+        }
+      }
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js')
+            .then(reg => console.log('ServiceWorker registered:', reg.scope))
+            .catch(err => console.log('ServiceWorker registration failed:', err));
+        });
+      }
+    </script>
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.2.3",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react/": "https://esm.sh/react@^19.2.3/"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+    <style>
+      @keyframes holoSpectrum {
+        0% { background-position: 0% 50%; opacity: 0.14; }
+        50% { background-position: 100% 50%; opacity: 0.28; }
+        100% { background-position: 0% 50%; opacity: 0.14; }
+      }
+      @keyframes glassSheenSweep {
+        0% { transform: translateX(-180%) skewX(-25deg); opacity: 0; }
+        15% { opacity: 0.95; }
+        45% { transform: translateX(200%) skewX(-25deg); opacity: 0; }
+        100% { transform: translateX(200%) skewX(-25deg); opacity: 0; }
+      }
+      @keyframes subtleShimmer {
+        0%, 100% { opacity: 0.22; }
+        50% { opacity: 0.45; }
+      }
+      
+      .animate-holo-spectrum {
+        background: linear-gradient(115deg, 
+          transparent 0%, 
+          rgba(255, 0, 128, 0.15) 15%, 
+          rgba(128, 0, 255, 0.18) 30%, 
+          rgba(0, 229, 255, 0.18) 45%, 
+          rgba(210, 245, 62, 0.15) 60%, 
+          transparent 75%,
+          rgba(255, 255, 255, 0.12) 85%
+        );
+        background-size: 300% 300%;
+        animation: holoSpectrum 7s infinite ease-in-out !important;
+      }
+      .animate-glass-sheen-1 {
+        background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.45) 45%, rgba(255, 255, 255, 0.7) 50%, rgba(255, 255, 255, 0.45) 55%, transparent 100%);
+        animation: glassSheenSweep 3.6s infinite cubic-bezier(0.25, 1, 0.5, 1) !important;
+      }
+      .animate-glass-sheen-2 {
+        background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.15) 20%, rgba(255, 255, 255, 0.35) 50%, transparent 100%);
+        animation: glassSheenSweep 3.6s infinite cubic-bezier(0.25, 1, 0.5, 1) !important;
+        animation-delay: 0.35s !important;
+      }
+      .animate-shimmer-grain {
+        background-image: radial-gradient(circle, rgba(255, 255, 255, 0.20) 1px, transparent 1px);
+        background-size: 7px 7px;
+        animation: subtleShimmer 3.5s infinite ease-in-out !important;
+      }
+    </style>
+  </head>
+  <body class="bg-zinc-950 text-zinc-100 overflow-x-hidden">
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>

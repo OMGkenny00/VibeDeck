@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#09090b" />
+      <stop offset="100%" stop-color="#18181b" />
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+  <rect width="300" height="100" rx="24" fill="url(#bg)" stroke="#27272a" stroke-width="2"/>
+  <rect x="10" y="10" width="280" height="80" rx="16" fill="none" stroke="url(#glow)" stroke-width="3" stroke-dasharray="10 5"/>
+  <text x="150" y="64" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="44" font-style="italic" text-anchor="middle">
+    <tspan fill="#ffffff">VIBE</tspan><tspan fill="#34d399">DECK</tspan>
+  </text>
+</svg>
