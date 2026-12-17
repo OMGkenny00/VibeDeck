@@ -1,7 +1,6 @@
 
 import { ImageCard, Rarity, MemeTag } from '../types';
 import { fetchArchiveByKeyword } from './archiveService';
-import { TENOR_API_KEY } from '../keys';
 
 // --- Throttling and Budgeting Logic ---
 let lastRequestTime = 0;
@@ -64,6 +63,7 @@ const TAG_SUBREDDITS: Record<MemeTag, string[]> = {
   cyberpunk: ['cyberpunk', 'cyberpunk_aesthetic', 'Edgerunners'],
   crypto: ['cryptocurrencymemes', 'dogecoin'],
   scifi: ['space', 'scifi'],
+  space: [],
   vintage: ['oldschoolcool', 'retro'],
   naruto: ['dankruto', 'narutomemes', 'naruto', 'Boruto'],
 };
@@ -122,55 +122,41 @@ async function fetchRedditCategoryPool(tag: MemeTag, targetCount: number, log: (
 }
 
 export async function fetchMemeApiMemes(count: number, tag: MemeTag | 'all', log: (m: string) => void): Promise<ImageCard[]> {
-  log(`MEME-API: start count=${count} tag=${tag}`);
-  
-  const sub =
-    tag === 'all'
-      ? 'memes'
-      : tag === 'funny'
-      ? 'memes'
-      : TAG_SUBREDDITS[tag as MemeTag]?.[0] || 'memes';
+  const subs = (tag === 'all' || tag === 'funny'
+    ? ['memes', 'dankmemes', 'me_irl', 'wholesomememes']
+    : TAG_SUBREDDITS[tag] ?? ['memes']).slice(0, 4);
+  // Ask every subreddit for this theme, so a short one never needs filler
+  const perSub = Math.min(50, Math.max(20, Math.ceil(count / subs.length)));
+  log(`MEME-API: start tag=${tag} subs=${subs.join(',')}`);
 
-  const safeCount = Math.min(count, 50);
-
-  // New Memes-API endpoint
-  const url = `https://memesapi.vercel.app/give/${sub}/${safeCount}`;
-  
-  try {
-    const res = await guardedFetch(url, undefined, log);
-    if (!res.ok) {
-      log(`MEME-API: HTTP ${res.status}`);
+  const batches = await Promise.all(subs.map(async (sub): Promise<ImageCard[]> => {
+    try {
+      const res = await guardedFetch(`https://meme-api.com/gimme/${sub}/${perSub}`, undefined, log);
+      if (!res.ok) {
+        log(`MEME-API: r/${sub} HTTP ${res.status}`);
+        return [];
+      }
+      const data = await res.json();
+      return (data.memes || [])
+        .filter((m: any) => !m.nsfw && !m.spoiler && m.url && m.postLink)
+        .map((m: any): ImageCard => ({
+          id: `ma-${m.postLink.split('/').pop()}`,
+          title: m.title || 'Artifact',
+          creator: `r/${m.subreddit}`,
+          views: m.ups || 0,
+          rarity: 'common',
+          imageUrl: m.url,
+          sourceUrl: m.postLink,
+          mediaType: m.url.toLowerCase().endsWith('.gif') ? 'gif' : 'image',
+          source: 'meme-api',
+          tags: [tag === 'all' ? 'funny' : tag],
+        }));
+    } catch (e: any) {
+      log(`MEME-API: r/${sub} - ${e.message}`);
       return [];
     }
-    const data = await res.json();
-    const memes = data.memes || [];
-    
-    let mapped = memes.map((m: any) => ({
-      id: `ma-${m.postLink.split('/').pop()}`,
-      title: m.title || 'Artifact',
-      creator: `r/${m.subreddit}`,
-      views: m.ups || 0,
-      rarity: 'common' as Rarity,
-      imageUrl: m.url,
-      sourceUrl: m.postLink,
-      mediaType: m.url.toLowerCase().endsWith('.gif') ? 'gif' : 'image',
-      source: 'meme-api',
-      tags: [tag === 'all' ? 'funny' : tag as MemeTag],
-      subreddit: m.subreddit ? m.subreddit.toLowerCase() : ''
-    }));
-
-    if (tag !== 'all') {
-      const allowedSubs = (TAG_SUBREDDITS[tag as MemeTag] || []).map(s => s.toLowerCase());
-      if (allowedSubs.length > 0) {
-        mapped = mapped.filter((item: any) => allowedSubs.includes(item.subreddit));
-      }
-    }
-    log(`MEME-API: got ${mapped.length} items`);
-    return mapped;
-  } catch (e: any) {
-    log(`MEME-API: error - ${e.message}`);
-    return [];
-  }
+  }));
+  return batches.flat();
 }
 
 export async function fetchHumorApiMemes(count: number, tag: MemeTag | 'all', log: (m: string) => void): Promise<ImageCard[]> {
@@ -210,89 +196,53 @@ export async function fetchHumorApiMemes(count: number, tag: MemeTag | 'all', lo
   }
 }
 
-const CATEGORY_KEYWORDS: Record<MemeTag, string[]> = {
-  programming: ["programming meme", "coding python code", "web developer server", "compiled language bug", "javascript frontend master", "git merge conflict dev"],
-  gaming: ["gaming console gamer", "pixel dynamic player", "boss battle level select", "arcade coins retro screen", "coop multiplayer gaming friends", "speedrunner glitches play"],
-  wholesome: ["cute wholesome love support", "cute kittens cats sleeping together", "fluffy smiling golden puppy", "wholesome friendship positive energy", "cozy home hugs warm cup", "comforting smiles happiness family"],
-  animals: ["funny silly raccoon thief", "majestic fox winter wilderness", "fat cat stuck paper box", "derpy retriever golden puppies", "fluffy bunny carrot munching", "clumsy baby panda play"],
-  aesthetic: ["vaporwave grid sunset palm", "nostalgic crt television display lofi", "neon glowing night light rain", "pastel gradient dreamy dusk sky", "aesthetic prism lens reflection", "cozy chill library ambient warm"],
-  anime: ["anime super cosmic attack", "one piece luffy gear", "epic fantasy swordsman duel", "chibi cute anime mascot", "mecha pilot starry robot", "waifu anime heart sparkles"],
-  naruto: ["naruto rasengan jutsu", "sasuke sharingan anime", "kakashi chidori fight", "itachi akatsuki cloak", "madara uchiha susanoo", "pain akatsuki shinra tensei", "boruto karma seal", "gaara sand shinobi", "shinobi kunai shuriken", "kurama nine tails chakra"],
-  cyberpunk: ["cyberpunk edgerunners lucy", "cyberpunk edgerunners rebecca", "david martinez sandevistan", "cyberpunk night city neon", "cyberpunk netrunner hack", "johnny silverhand 2077", "cyberpunk mantis blades", "adam smasher cyberpunk"],
-  music: ["vocal singer stage lights", "vinyl record spinning player", "synthesizer audio controller sound", "dj dropping bass rave", "acoustic guitar music warm", "classic vintage boombox stereo"],
-  tech: ["quantum server liquid glowing", "futuristic robotic hand assembly", "hologram user dashboard tactical", "custom pc water loop rig", "microscopic silicon chip pathway", "network firewall digital lock active"],
-  sports: ["basketball slam dunk athletic", "stadium field green championship floodlights", "skateboarding pool kickflip trick", "snowboarder powder snow spin", "formula race track curve drift", "boxing training speedbag heavy"],
-  crypto: ["candlestick chart analysis green", "golden physical bitcoin coin currency", "cryptocurrency blockchain ledger", "dogecoin dog cute", "moon shot rocket space future", "hardware wallet secure seed"],
-  scifi: ["massive spaceship orbiting planet", "warp hyperdrive stars blue", "universe modular station void", "extraterrestrial landscape alien sunset", "glowing singularity containment core", "space cadet astronaut exploring"],
-  vintage: ["vintage camera photograph manual", "retro typewriter poetry paper", "old paper sepia photo classic", "vintage automobile gas station 1950", "antique leather luggage clock tower", "cozy vinyl record retro home"],
-  funny: ["funny expression cat face", "relatable desk busy workplace fail", "me when meme joke template", "scream reaction face humor", "clumsy cartoon logic run", "awkward silence looking sideways"],
-};
+// Deep Space Edition: real NASA imagery (free, no API key).
+const SPACE_QUERIES = ['nebula', 'galaxy', 'saturn', 'jupiter', 'astronaut spacewalk', 'aurora from space', 'mars surface', 'hubble', 'webb telescope', 'earthrise'];
 
-export async function fetchTenorGifs(count: number, tag: MemeTag | 'all', log: (m: string) => void): Promise<ImageCard[]> {
-  if (!TENOR_API_KEY) {
-    log('TENOR: Missing Key');
-    return [];
-  }
-
-  const activeTag = tag === 'all' ? 'funny' : tag;
-  const keywordsPool = CATEGORY_KEYWORDS[activeTag] || CATEGORY_KEYWORDS.funny;
-
-  // Selected up to 3 distinct randomized keywords from the category keyword pool
-  const shuffled = [...keywordsPool].sort(() => 0.5 - Math.random());
-  const selectedKeywords = shuffled.slice(0, Math.min(3, count));
-
-  log(`TENOR MULTI-QUERY: tag="${activeTag}" pools=${selectedKeywords.join(' | ')}`);
-
-  const promises = selectedKeywords.map(async (query, qIdx) => {
-    const batchSize = Math.max(3, Math.ceil(count / selectedKeywords.length));
-    const url = 'https://tenor.googleapis.com/v2/search' +
-      `?q=${encodeURIComponent(query)}` +
-      `&key=${TENOR_API_KEY}` +
-      `&client_key=vibedeck` +
-      `&limit=${Math.min(batchSize, 40)}` +
-      `&media_filter=gif,tinygif,mp4` +
-      `&contentfilter=low` +
-      `&locale=en_US`;
-
-    log(`TENOR SUB-QUERY: start query="${query}" batchSize=${batchSize}`);
-
+async function fetchSpacePool(log: (m: string) => void): Promise<ImageCard[]> {
+  const queries = [...SPACE_QUERIES].sort(() => 0.5 - Math.random()).slice(0, 3);
+  const batches = await Promise.all(queries.map(async (q) => {
     try {
-      const res = await guardedFetch(url, undefined, log);
-      if (!res.ok) {
-        log(`TENOR SUB-QUERY HTTP ERROR: ${res.status} for query="${query}"`);
-        return [];
-      }
+      const res = await guardedFetch(`https://images-api.nasa.gov/search?q=${encodeURIComponent(q)}&media_type=image&page_size=60`, undefined, log);
+      if (!res.ok) return [];
       const data = await res.json();
-      const results = data.results || [];
-      return results.map((r: any, idx: number): ImageCard | null => {
-        const media = r.media_formats?.mp4 || r.media_formats?.gif || r.media_formats?.tinygif;
-        const mediaUrl = media?.url || '';
-        if (!mediaUrl) return null;
-
-        return {
-          id: `tenor-${r.id}-${qIdx}-${idx}`,
-          title: r.content_description || 'Artifact',
-          creator: 'tenor',
-          views: Math.floor(Math.random() * 85000) + 1500,
-          rarity: 'common' as Rarity,
-          imageUrl: mediaUrl,
-          sourceUrl: `https://tenor.com/view/${r.id}`,
-          mediaType: mediaUrl.endsWith('.mp4') ? 'video' : 'gif',
-          source: 'tenor',
-          tags: [activeTag],
-          searchQuery: query,
-        };
-      }).filter((c: any): c is ImageCard => c !== null);
+      return (data.collection?.items || []) as any[];
     } catch (e: any) {
-      log(`TENOR SUB-QUERY ERROR: ${e.message} for query="${query}"`);
+      log(`NASA: ${e.message} for "${q}"`);
       return [];
     }
-  });
+  }));
 
-  const allResults = await Promise.all(promises);
-  const flattened = allResults.flat();
-  log(`TENOR: got ${flattened.length} items from multi-query`);
-  return flattened;
+  const seen = new Set<string>();
+  const items = batches.flat().filter((item) => {
+    const id = item.data?.[0]?.nasa_id;
+    const thumb = item.links?.[0]?.href;
+    if (!id || !thumb || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  }).sort(() => 0.5 - Math.random());
+
+  if (items.length < 20) throw new Error('NASA image library is unreachable. Try again in a moment.');
+
+  return items.map((item, i): ImageCard => {
+    const info = item.data[0];
+    const thumb: string = item.links[0].href;
+    // Fixed spread so every pool can fill all rarity slots: 3% mythic, 7% legendary, 20% rare, 30% uncommon, 40% common
+    const slot = i % 100;
+    const views = slot % 33 === 0 ? 25 : slot % 14 === 1 ? 150 : slot % 5 === 2 ? 1500 : slot % 10 < 5 ? 15000 : 40000;
+    return {
+      id: `nasa-${info.nasa_id}`,
+      title: info.title || 'Deep Space',
+      creator: info.photographer || info.center || 'NASA',
+      views,
+      rarity: 'common',
+      imageUrl: encodeURI(thumb.replace('~thumb', '~medium')),
+      sourceUrl: `https://images.nasa.gov/details/${encodeURIComponent(info.nasa_id)}`,
+      mediaType: 'image',
+      source: 'nasa',
+      tags: ['space'],
+    };
+  });
 }
 
 export function getSemanticTag(title: string, creator: string, imageUrl: string): MemeTag {
@@ -357,6 +307,12 @@ export async function fetchCombinedMemePool(targetCount: number = 150, activeTag
     return [...poolCache[cacheKey].cards];
   }
 
+  if (activeTag === 'space') {
+    const cards = await fetchSpacePool(log);
+    poolCache[cacheKey] = { cards, timestamp: now };
+    return [...cards];
+  }
+
   log(`POOL: Building new pool target=${targetCount} tag=${activeTag}`);
   
   const promises: Promise<ImageCard[]>[] = [];
@@ -366,8 +322,7 @@ export async function fetchCombinedMemePool(targetCount: number = 150, activeTag
   const archiveCount = Math.min(12, Math.round(targetCount * 0.4));
   const redditCount = Math.round(targetCount * 0.2);
   const remainingCount = targetCount - archiveCount - redditCount;
-  const tenorCount = Math.round(remainingCount * 0.5);
-  const memeApiCount = remainingCount - tenorCount;
+  const memeApiCount = remainingCount;
 
   // Internet Archive Keyword Logic
   let archiveQuery = 'meme OR funny';
@@ -391,14 +346,8 @@ export async function fetchCombinedMemePool(targetCount: number = 150, activeTag
   promises.push(fetchArchiveByKeyword(archiveQuery, archiveCount, activeTag, log));
   
   // Tag-based selection for other providers
-  if (activeTag === 'aesthetic') {
-    // Aesthetics rely more heavily on archive, but can use Tenor for dynamic feel
-    promises.push(fetchTenorGifs(remainingCount, activeTag, log));
-  } else {
-    promises.push(fetchRedditCategoryPool(activeTag === 'all' ? 'funny' : activeTag, redditCount, log));
-    promises.push(fetchTenorGifs(tenorCount, activeTag, log));
-    promises.push(fetchMemeApiMemes(memeApiCount, activeTag, log));
-  }
+  promises.push(fetchRedditCategoryPool(activeTag === 'all' ? 'funny' : activeTag, redditCount, log));
+  promises.push(fetchMemeApiMemes(memeApiCount, activeTag, log));
 
   const results = await Promise.all(promises);
   let combined = results.flat();
@@ -431,38 +380,9 @@ export async function fetchCombinedMemePool(targetCount: number = 150, activeTag
 
   log(`POOL: Combined total dedupe=${combined.length}`);
 
-  // 5. Mock Injection for empty pools
-  if (combined.length < 20) {
-    log('POOL: Sources thin, injecting local mocks');
-    const subList = MOCK_TITLES[activeTag === 'all' ? 'funny' : activeTag] || MOCK_TITLES.funny;
-    const mocks = Array.from({ length: 120 }).map((_, i) => {
-      const idx = i % subList.length;
-      // Introduce subtle random variation or extra context labels based on index
-      let rawTitle = subList[idx];
-      if (i >= subList.length && i < subList.length * 2) {
-        rawTitle = rawTitle.replace('when ', 'how it feels when ')
-                          .replace('me ', 'everyone ')
-                          .replace('my ', 'the ');
-      } else if (i >= subList.length * 2) {
-        rawTitle = `Rare ${rawTitle}`;
-      }
-
-      const tagList = [activeTag === 'all' ? (['funny', 'gaming', 'wholesome', 'programming', 'animals', 'aesthetic', 'anime', 'music', 'tech', 'sports', 'cyberpunk', 'crypto', 'scifi', 'vintage', 'naruto'][i % 15] as MemeTag) : activeTag as MemeTag];
-      
-      return {
-        id: `mock-${i}-${activeTag}`,
-        title: rawTitle,
-        creator: 'System_Protocol',
-        views: i < 10 ? 10 : i < 30 ? 150 : i < 60 ? 1500 : 15000,
-        rarity: 'common' as Rarity,
-        imageUrl: `https://picsum.photos/seed/mock${i}${activeTag}/1080/1920`,
-        sourceUrl: 'https://picsum.photos',
-        mediaType: 'image' as const,
-        source: 'mock' as const,
-        tags: tagList,
-      };
-    });
-    combined = [...combined, ...mocks];
+  // 5. Never pad with unrelated filler: fail honestly if a pack cannot be filled
+  if (combined.length < 10) {
+    throw new Error('Not enough images for this theme right now. Try again in a moment.');
   }
 
   // Save to cache before returning
@@ -471,188 +391,6 @@ export async function fetchCombinedMemePool(targetCount: number = 150, activeTag
   return combined;
 }
 
-const MOCK_TITLES: Record<string, string[]> = {
-  programming: [
-    "when the senior developer approves my pull request without reading it",
-    "me trying to understand a backend node framework in 5 minutes",
-    "debugging this single lines of legacy code in manufacturing system",
-    "git push force to master production server right before weekend",
-    "compiler finding 47 errors in the simple print statement",
-    "how it feels when stack overflow solution actually works on first try",
-    "learning python coding syntax as a javascript expert master",
-    "my brain trying to solve simple algorithms at 3am on friday",
-    "explaining to the client why the system is offline again",
-    "when css alignment makes the entire frontend layout break completely"
-  ],
-  gaming: [
-    "completing the final boss with only 1 HP remaining",
-    "when lag kicks in during an intense ranked battle match",
-    "speedrunning a retro console game from early 90s archive",
-    "how gamers feel when the game server goes offline for maintenance",
-    "buying steam games that i will definitely never play in my life",
-    "when a level level 1 player triggers the hidden optional boss",
-    "choosing the cute custom skins instead of stats armor",
-    "staying up late playing survival coop with friends till morning",
-    "achievement unlocked finally finding all collectible golden cups",
-    "that intense combo streak in local multiplayer arcade battles"
-  ],
-  wholesome: [
-    "when my dog waits patiently at the door for me to return home",
-    "sleeping kittens cuddling together under a fluffy warm blanket",
-    "comforting your best friend after a long stressful day",
-    "grandparents holding hands in the quiet park during autumn sunset",
-    "the cute ducklings crossing the road safely with their parents",
-    "friendly reminder that you are doing an amazing job today",
-    "receiving a sweet surprise package from your childhood penpal",
-    "when someone remembers a tiny detail about your hobbies and tastes",
-    "finding a cozy tiny coffee shop with delicious warm cinnamon rolls",
-    "cozy cup of hot chocolate on a rainy cold winter evening"
-  ],
-  animals: [
-    "funny chaos raccoon trying to steal snacks from kitchen shelves",
-    "a majestic wild fox running on beautiful soft winter snow",
-    "chubby fat cat sleeping in a ridiculously small paper box",
-    "happy puppy playing with a dynamic automatic garden sprinkler",
-    "cute fluffy bunny munching on green fresh lettuce leaves",
-    "angry squirrel yelling at a bird on the wooden fence",
-    "funny hamster stuffing its cheeks with giant roasted peanuts",
-    "derpy golden retriever catching a giant yellow tennis ball",
-    "majestic owl staring directly into your soul from the tree branch",
-    "tiny hedgehog curled into a small cute round ball"
-  ],
-  aesthetic: [
-    "quiet empty midnight street with bright pink purple neon signs",
-    "glowing nostalgic crt monitor playing retro pixel futuristic games",
-    "vaporwave pastel colored cassette tapes lying on a sandy beach",
-    "gentle sunset over a quiet misty retro computer room grid",
-    "dreamy lo-fi rainy sky background with soft cozy blue hues",
-    "classic pink vintage automobile parked under golden light palms",
-    "geometric rotating neon glass pyramid floating in void",
-    "analog camera with vintage sepia polaroids scattered on table",
-    "warm glowing sunset sky reflecting on clean high-rise glass building",
-    "retro neon grid wave moving towards the endless digital sea"
-  ],
-  anime: [
-    "anime hero preparing their final ultimate power charge attack",
-    "beautiful sakura cherry blossom petals falling on cozy school path",
-    "cute chibi master trying to summon their ancient giant robot",
-    "mecha warrior standing powerful under a starry dark galactic sky",
-    "legendary legendary super saiyan aura power up sequence",
-    "waifu heart hands pose under colorful digital lights decoration",
-    "quiet evening reading manga in a small Tokyo library room",
-    "group of anime shinobi standing on high dynamic wire lines",
-    "funny cute neko character stealing fish from cozy japanese grill",
-    "epic fantasy swordsman preparing for duel in bamboo forest"
-  ],
-  naruto: [
-    "shinobi shadow clones running through dense mystical green forests",
-    "power of red chakra swirling in dynamic sphere energy rasengan",
-    "hidden leaf village stone monuments glowing under peaceful orange sunset",
-    "ninja throwing kunai throwing knives with incredible agility",
-    "young shinobi orange jumpsuit trying to master secret running jutsu",
-    "mystical fox seal pattern glowing bright red on shinobi chest",
-    "rival shinobi sasuke and naruto preparing for epic waterfall duel",
-    "legendary hokage stone faces watching over the peaceful town",
-    "eating giant warm bowl of ramen at ichiraku noodle shop",
-    "funny toad sage summoning giant dynamic wooden battle scroll"
-  ],
-  music: [
-    "vibrant colorful laser lights illuminating a giant concert stage",
-    "close up of classic vinyl record spinning on vintage turntable",
-    "dynamic modern synthesizer with glowing red and blue knobs",
-    "dj dropping a major heavy bass drop beat at music festival",
-    "acoustic guitar resting on a cozy woolen rug next to fireplace",
-    "retro boombox stereo player blasting loud 80s techno tunes",
-    "recording studio microphones under soft ambient vocal recording lights",
-    "dynamic sound waves bouncing on digital audio visualizer screen",
-    "talented pianist playing rapid chords on grand black piano",
-    "funny cat wearing giant studio headphones scratching the beats"
-  ],
-  tech: [
-    "futuristic quantum computer processor illuminated in deep neon green",
-    "robotic mechanical arm assembling high-tech microchips on factory belt",
-    "holographic virtual reality interface displaying complex tactical coordinate data",
-    "when server room cooling fans glow bright neon cyan in darkness",
-    "microscopic tracks on high performance silicon circuit board wafer",
-    "futuristic smart glasses projecting virtual screens on clean white walls",
-    "laser beam engraving dynamic metallic serial codes on carbon casing",
-    "cyber security digital padlock protection screen displaying active firewall status",
-    "diy desktop pc setup with beautifully organized custom loop watercooling",
-    "explaining tech support ticket issue to a highly confused client"
-  ],
-  sports: [
-    "stunning aerial stadium view under bright sparkling championship floodlights",
-    "viral athletic capture of a player slamming a spectacular basketball dunk",
-    "professional runners sprinting past the finish line ribbon in championship",
-    "how soccer players react after scoring a legendary overhead bicycle kick",
-    "practicing skateboarding flip tricks at local urban concrete skatepark",
-    "olympic gold medal resting beautifully on a dark velvet display cushion",
-    "intense tennis match rally on vintage red clay court arena",
-    "snowboarder performing a giant zero-gravity spin over snow mountain peak",
-    "formula race car drift corner leaving thick clouds of white tire smoke",
-    "intense boxing training session hitting heavy leather punching speedbag"
-  ],
-  cyberpunk: [
-    "street netrunner deck plugged directly into cybernetic head port",
-    "dystopian cityscape with towering skyscrapers and mega advertising holograms",
-    "neon drenched rain slicked back alley in a sprawling cyber metropolis",
-    "cyborg street vendor offering futuristic synthetic noodles under red lanterns",
-    "virtual reality cyber helmet glowing wire connection streams",
-    "hacker terminal screen scrolling endless yellow decryption strings",
-    "highly modified chrome cybernetic hand holding a laser glowing katana",
-    "flying neon delivery drone navigating through dense electric skyways",
-    "dystopian mercenary gang standing under flashing neon billboard",
-    "high speed hover bike chase through underground illuminated transit tunnels"
-  ],
-  crypto: [
-    "minting a rare block blockchain token ledger transaction certificate",
-    "when blockchain mining hash rate surges to an all time secret high",
-    "watching the volatile green candlestick chart break above resistance level",
-    "gold physical coin btc token reflecting on high tech digital trading screens",
-    "how crypto traders look after staying awake for 48 hours active trading",
-    "securing hardware wallet seed phrase backup inside a heavy steel vault",
-    "decentralized finance rocket aiming directly for the lunar orbit moon",
-    "the funny dogecoin dog waving flag on virtual blockchain terminal",
-    "explaining gas fees transaction congestion to a complete web3 beginner",
-    "digital ledger ledger node synchronization progress reaching 100 percent"
-  ],
-  scifi: [
-    "colossal modular space station orbiting a giant turquoise gas planet",
-    "warp speed starlight travel lines viewed from spaceship bridge console",
-    "astronaut exploring a beautiful deep purple galactic crystal cave",
-    "advanced zero-gravity thruster engines pulsing with bright cyan flame ion",
-    "scenic view of triple suns setting over pristine retro sci-fi space colony",
-    "exploring mysterious ancient alien glyph monolith on dusty red martian ruins",
-    "futuristic scout flying vessel entering a spinning swirling wormhole vortex",
-    "quantum singularity hyperdrive core safe containment shielding chamber",
-    "starship fleets preparing for orbital deep galaxy fleet exploration",
-    "receiving clear alien radio signals on high polar parabolic array"
-  ],
-  vintage: [
-    "classic analog retro camera lens resting on old typewriter papers",
-    "sepia family summer picnic portrait captured in late 1920s countryside",
-    "playing retro arcade cabinet classic games on low pixel crt monitors",
-    "vintage sepia photo of crowded downtown city streets in general 1950s",
-    "classic tape deck player recording vinyl tunes on magnetic cassette tape",
-    "dusty antique leather trunk opened to reveal nostalgic letters and keys",
-    "old school analog clock tower ticking quietly in a historic cobblestone square",
-    "beautiful retro typewriter machine with a half typed cozy poetry page",
-    "vintage historic automobile parked next to retro gasoline station pump",
-    "nostalgic analog photographs hung drying on a thin wooden laundry string"
-  ],
-  funny: [
-    "me pretend to be highly busy when boss walks past my office desk",
-    "that moment when you walk into a room and instantly forget what you wanted",
-    "how it feels to explain simple memes to your highly literal parents",
-    "the funny expression face of a kitten realizing its food bowl is half empty",
-    "getting a push notification coupon after you just spent full price",
-    "trying to find the end of the clear packing tape roll in dark",
-    "when sleep schedule says 10pm but brain says research deep sea creatures",
-    "pretending to understand the plot of a complex high intellectual movie",
-    "accidental selfie attempt opening camera app to a gorgeous double chin",
-    "when the easy tutorial level suddenly gets incredibly difficult out of nowhere"
-  ],
-};
 
 /**
  * Helper to check if a specific tag cache is valid.
