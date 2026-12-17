@@ -1,7 +1,7 @@
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legendary' | 'mythic';
 
-export type MemeTag = 'funny' | 'gaming' | 'wholesome' | 'programming' | 'animals' | 'aesthetic' | 'anime' | 'music' | 'tech' | 'sports' | 'cyberpunk' | 'crypto' | 'scifi' | 'vintage' | 'naruto';
+export type MemeTag = 'funny' | 'gaming' | 'wholesome' | 'programming' | 'animals' | 'aesthetic' | 'anime' | 'music' | 'tech' | 'sports' | 'cyberpunk' | 'crypto' | 'scifi' | 'vintage' | 'naruto' | 'space';
 
 export interface ImageCard {
   id: string;
@@ -12,7 +12,7 @@ export interface ImageCard {
   imageUrl: string;
   sourceUrl: string;
   mediaType: 'image' | 'gif' | 'video';
-  source: 'meme-api' | 'api-league' | 'archive' | 'mock' | 'reddit' | 'humorapi' | 'tenor';
+  source: 'meme-api' | 'api-league' | 'archive' | 'mock' | 'reddit' | 'humorapi' | 'tenor' | 'nasa';
   tags?: MemeTag[];
   displayIndex?: number; // Used for absolute sequential reveal in pack
   searchQuery?: string; // Add temporary test query word field

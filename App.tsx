@@ -56,7 +56,7 @@ export const FragmentIcon: React.FC<{ className?: string }> = ({ className = "w-
   </svg>
 );
 
-const TAGS: (MemeTag | 'all')[] = ['cyberpunk', 'naruto', 'all', 'funny', 'gaming', 'wholesome', 'programming', 'animals', 'aesthetic', 'anime', 'music', 'tech', 'sports', 'crypto', 'scifi', 'vintage'];
+const TAGS: (MemeTag | 'all')[] = ['cyberpunk', 'naruto', 'space', 'all', 'funny', 'gaming', 'wholesome', 'programming', 'animals', 'aesthetic', 'anime', 'music', 'tech', 'sports', 'crypto', 'scifi', 'vintage'];
 
 const tagThemeColors: Record<string, { color: string; hover: string; pulse: string }> = {
   all: { color: 'bg-[#00F9C4] text-black border-[#00F9C4] shadow-[0_4px_16px_rgba(0,249,196,0.35)]', hover: 'hover:border-[#00F9C4]/40 hover:text-[#00F9C4]', pulse: '#00F9C4' },
@@ -73,6 +73,7 @@ const tagThemeColors: Record<string, { color: string; hover: string; pulse: stri
   cyberpunk: { color: 'bg-gradient-to-r from-yellow-300/25 via-cyan-500/20 to-fuchsia-500/25 text-[#f0ed3a] border-yellow-400/50 shadow-[0_0_15px_rgba(240,237,58,0.45)] font-mono animate-pulse', hover: 'hover:border-yellow-400/80 hover:text-[#f0ed3a]', pulse: '#f0ed3a' },
   crypto: { color: 'bg-[#f7931a] text-white border-[#f7931a] shadow-[0_4px_16px_rgba(247,147,26,0.25)]', hover: 'hover:border-[#f7931a]/40 hover:text-[#f7931a]', pulse: '#f7931a' },
   scifi: { color: 'bg-[#ac73ff] text-white border-[#ac73ff] shadow-[0_4px_16px_rgba(172,115,255,0.25)]', hover: 'hover:border-[#ac73ff]/40 hover:text-[#ac73ff]', pulse: '#ac73ff' },
+  space: { color: 'bg-[#1d4ed8] text-white border-[#60a5fa] shadow-[0_4px_16px_rgba(96,165,250,0.35)]', hover: 'hover:border-[#60a5fa]/40 hover:text-[#60a5fa]', pulse: '#60a5fa' },
   vintage: { color: 'bg-[#cca43b] text-white border-[#cca43b] shadow-[0_4px_16px_rgba(204,164,59,0.25)]', hover: 'hover:border-[#cca43b]/40 hover:text-[#cca43b]', pulse: '#cca43b' },
   naruto: { color: 'bg-gradient-to-r from-[#FF4500]/50 via-yellow-500/30 to-red-600/50 text-[#FFD700] border-orange-500/80 shadow-[0_0_20px_rgba(255,100,0,0.65)] font-mono animate-pulse', hover: 'hover:border-[#FFD700]/80 hover:text-[#FFD700]', pulse: '#FF4500' },
 };
@@ -204,9 +205,10 @@ function App() {
   const [packInventory, setPackInventory] = useState<Record<string, number>>(() => {
     try {
       const stored = localStorage.getItem('vibedeck_pack_inventory');
-      if (stored) return JSON.parse(stored);
+      if (stored) return { space: 2, ...JSON.parse(stored) }; // launch gift for existing players
     } catch {}
     return {
+      space: 2,
       all: 5,
       funny: 3,
       gaming: 3,
@@ -336,6 +338,7 @@ function App() {
       cyberpunk: 3,
       crypto: 3,
       scifi: 3,
+      space: 2,
       vintage: 3,
       drive: 0,
     };
@@ -476,7 +479,6 @@ function App() {
       ...prev,
       [activeTag]: Math.max(0, (prev[activeTag] || 0) - 1)
     }));
-    handleAddPassXp(300);
 
     // Fetch pool dynamically if we are low/out of cards
     let packToReveal = currentPack;
@@ -507,6 +509,15 @@ function App() {
     const animationDelay = new Promise(resolve => setTimeout(resolve, 450));
 
     await Promise.all([animationDelay, fetchPromise]);
+
+    // Images failed to load: give the pack back instead of consuming it
+    if (!packToReveal || packToReveal.cards.length < 10) {
+      setPackInventory(prev => ({ ...prev, [activeTag]: (prev[activeTag] || 0) + 1 }));
+      setPackState('closed');
+      setError('Could not load images, so your pack was returned. Try again in a moment.');
+      return;
+    }
+    handleAddPassXp(300);
 
     // Play card slide sound effect when revealing first card
     playSynthSound('cardSlide');

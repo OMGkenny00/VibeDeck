@@ -66,7 +66,9 @@ export function getCardMetadata(card: ImageCard) {
   // 6. Source representation (e.g., TENOR, INTERNET ARCHIVE)
   let rawSource = (card.source || 'internet').toLowerCase();
   let sourceLabel = 'SOURCE INTERNET ARCHIVE';
-  if (rawSource.includes('tenor')) {
+  if (rawSource.includes('nasa')) {
+    sourceLabel = 'SOURCE NASA';
+  } else if (rawSource.includes('tenor')) {
     sourceLabel = 'SOURCE TENOR';
   } else if (rawSource.includes('giphy')) {
     sourceLabel = 'SOURCE GIPHY';
@@ -100,7 +102,7 @@ export function getCardMetadata(card: ImageCard) {
     estimatedValue: premiumPoints.toLocaleString() + ' CACHE',
     sellValue: premiumPoints,
     sourceLabel,
-    packSource
+    packSource: tag === 'space' ? 'Deep Space Edition' : packSource
   };
 }
 
