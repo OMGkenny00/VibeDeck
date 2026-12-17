@@ -257,6 +257,17 @@ const PACK_PRODUCTS: PackProduct[] = [
     glowColor: 'shadow-[#f7931a]/15'
   },
   {
+    id: 'pack_space',
+    category: 'space',
+    name: 'Deep Space Edition',
+    emoji: '🪐',
+    priceVC: 12000,
+    priceGems: 4,
+    description: 'Special edition: real NASA photography of nebulae, planets and astronauts.',
+    accentColor: '#60a5fa',
+    glowColor: 'shadow-[#60a5fa]/15'
+  },
+  {
     id: 'pack_scifi',
     category: 'scifi',
     name: 'Sci-Fi Pack',

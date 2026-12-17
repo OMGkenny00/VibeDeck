@@ -112,6 +112,12 @@ export const NeonTubeIcon: React.FC<NeonTubeIconProps> = ({ category, color, siz
           <path d="M12 2c2 3 3 7 3 10H9C9 9 10 5 12 2Z" />
         </>
       )}
+      {category === 'space' && (
+        <>
+          <circle cx="12" cy="12" r="6" />
+          <ellipse cx="12" cy="12" rx="11" ry="3.5" transform="rotate(-20 12 12)" />
+        </>
+      )}
       {category === 'vintage' && (
         <>
           <rect x="2" y="5" width="20" height="14" rx="2" />

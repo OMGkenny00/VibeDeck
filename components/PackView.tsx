@@ -231,6 +231,20 @@ export const categoryThemes: Record<string, {
       </div>
     )
   },
+  space: { 
+    color: 'text-[#60a5fa]', 
+    border: 'border-[#60a5fa]/40', 
+    glow: 'shadow-[0_0_25px_rgba(96,165,250,0.35)]', 
+    bg: 'from-[#020b24] via-[#02020A] to-[#60a5fa]', 
+    accent: '#60a5fa',
+    sealColor: '#60a5fa',
+    emoji: '🪐',
+    pattern: (
+      <div className="absolute inset-0 opacity-20 pointer-events-none overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(96,165,250,0.08)_1px,transparent_1px)] bg-[size:10px_10px]" />
+      </div>
+    )
+  },
   scifi: { 
     color: 'text-[#ac73ff]', 
     border: 'border-[#ac73ff]/40', 
